@@ -20,12 +20,12 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
-:root[data-theme="dark"] {
+/* 테마 전환은 목업(.phone) 안에서만 적용한다. 목업 밖 페이지는 항상 라이트 */
+:root[data-theme="dark"] .phone {
   --bg: #111111; --surface: #1f1f21; --line: #28282a; --fg: #ffffff; --muted: #8e8e90;
   --accent: #b7ff2c; --accent-fg: #000000; --phone: #2c2c2f; --skeleton-base: #28282a;
   --skeleton-hl: rgba(255, 255, 255, 0.07); --skeleton-hl-strong: rgba(255, 255, 255, 0.14);
-  --skeleton-glow: #424244; --code-bg: #0a0a0a; --level-good: #4da3ff; --lv-normal: #ff9a3c; --lv-bad: #ff7a6b; --chip-border: #707072; --tabbar: #111111; --warn-bg: #2e2513; --warn-fg: #ffc24b;
-  color-scheme: dark;
+  --skeleton-glow: #424244; --level-good: #4da3ff; --lv-normal: #ff9a3c; --lv-bad: #ff7a6b; --chip-border: #707072; --tabbar: #111111;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 16px; line-height: 1.6; }
@@ -45,7 +45,7 @@ p .mono { white-space: nowrap; }
 button:focus-visible, .lane:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 상단 컨트롤 */
-.controls { margin-top: 24px; background: var(--surface); border-radius: 20px; padding: 20px; display: grid; gap: 12px; }
+.controls { margin-top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: grid; gap: 12px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > .label { font-size: 17px; color: var(--muted); margin-right: 4px; }
 .chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 10px 20px; font-size: 18px; cursor: pointer; }
@@ -63,7 +63,7 @@ button:focus-visible, .lane:focus-within { outline: 2px solid var(--accent); out
 
 /* 레인 */
 .lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
-.lane { background: var(--surface); border: 1px solid transparent; border-radius: 20px; padding: 14px; display: grid; gap: 12px; position: relative; align-content: start; }
+.lane { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 14px; display: grid; gap: 12px; position: relative; align-content: start; }
 /* 고정 크기 목업이 칸을 밀어내지 않도록 */
 .lane, .lane > * { min-width: 0; }
 .lane.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -134,7 +134,7 @@ button:focus-visible, .lane:focus-within { outline: 2px solid var(--accent); out
 .s-tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .s-tab.on { color: var(--accent); }
 .s-tab.on::before { content: ""; position: absolute; top: -1px; width: 40px; height: 2px; background: var(--lime); }
-:root[data-theme="dark"] .s-tab.on::before { display: none; }
+:root[data-theme="dark"] .phone .s-tab.on::before { display: none; }
 
 /* 온보딩 */
 .s-prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -181,7 +181,7 @@ button:focus-visible, .lane:focus-within { outline: 2px solid var(--accent); out
 
 /* 스플래시 */
 .splash { height: 100%; border-radius: 17px; background: var(--lime); color: var(--lime-fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-:root[data-theme="dark"] .splash { background: #111111; color: var(--lime); }
+:root[data-theme="dark"] .phone .splash { background: #111111; color: var(--lime); }
 .splash svg { width: 64px; height: 64px; }
 /* 재생 전에는 숨겨 두어, 스크롤해 도착했을 때 처음부터 나타나는 모습을 볼 수 있게 한다 */
 .splash svg, .splash p { opacity: 0; }
@@ -213,7 +213,7 @@ footer { color: var(--muted); font-size: 14px; }
       </div>
       <div class="row">
         <label class="check"><input type="checkbox" id="reduce"> 모션 줄이기 미리보기</label>
-        <button class="chip" id="theme" type="button" aria-label="화면 테마 전환">테마: 다크</button>
+        <button class="chip" id="theme" type="button" aria-label="목업 화면 테마 전환">목업 테마: 다크</button>
       </div>
       <p class="hint">휴대폰을 누르면 그 칸만 다시 재생돼요. Step 1에서 고른 이징은 Step 2·3 재생에도 이어서 쓰이고, 고르기 전에는 첫 번째 후보를 써요.</p>
     </div>
@@ -616,7 +616,7 @@ function renderChips() {
 }
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  $("theme").textContent = theme === "dark" ? "테마: 다크" : "테마: 라이트";
+  $("theme").textContent = theme === "dark" ? "목업 테마: 다크" : "목업 테마: 라이트";
 }
 async function copyText(btn) {
   const text = $(btn.dataset.target).textContent;
