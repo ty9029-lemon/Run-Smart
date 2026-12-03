@@ -182,6 +182,8 @@ button:focus-visible, .lane:focus-within { outline: 2px solid var(--accent); out
 .splash { height: 100%; border-radius: 17px; background: var(--lime); color: var(--lime-fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 :root[data-theme="dark"] .splash { background: #111111; color: var(--lime); }
 .splash svg { width: 64px; height: 64px; }
+/* 재생 전에는 숨겨 두어, 스크롤해 도착했을 때 처음부터 나타나는 모습을 볼 수 있게 한다 */
+.splash svg, .splash p { opacity: 0; }
 .splash p { margin: 0; font-size: 17px; font-weight: 700; font-style: italic; }
 
 /* 결과 */
@@ -309,7 +311,9 @@ const APP = {
 const BASE_DUR = APP.durNormal;
 const SPLASH = { logoMs: 800, textMs: 500, textDelayMs: 250, logoEase: [0.16, 1, 0.3, 1] };
 const SKELETON = { currentMs: 2000, previousMs: 1400, glowMs: APP.durSlow * 2 };
-const REPLAY_VISIBLE_RATIO = 0.5;
+const AUTOPLAY_VISIBLE_RATIO = 0.5; /* 휴대폰 목업이 절반 이상 보일 때 재생 */
+const FIRST_VIEW_RATIO = 0.15; /* 첫 화면 높이의 이만큼이라도 보이면 스크롤 없이 바로 재생 */
+const AUTOPLAY_SMALL_RATIO = 0.6; /* 스켈레톤·스플래시처럼 작은 칸은 거의 다 보일 때 재생 */
 const COPIED_LABEL_MS = 1200;
 const PHONE_BASE_WIDTH = 448; /* 앱 화면 목업을 그린 기준 너비(px). 데스크톱 앱 본문 컬럼(max-w-md)과 같다 */
 const SHORT_BASE_WIDTH = 211; /* 스켈레톤·스플래시 칸의 기준 너비(px) */
@@ -336,11 +340,11 @@ const STGS = [
   { v: 90, desc: "천천히 펼쳐져요. 요소가 적을 때, 총 시간이 길어져요." }
 ];
 const SCREEN_LIST = [
-  { id: "home", name: "홈 (섹션 순차 등장)" },
   { id: "onboarding", name: "온보딩 단계 전환" },
+  { id: "home", name: "홈 (섹션 순차 등장)" },
   { id: "sheet", name: "바텀시트 (점수 근거)" }
 ];
-const state = { screen: "home", ease: null, dur: null, stg: null };
+const state = { screen: SCREEN_LIST[0].id, ease: null, dur: null, stg: null };
 
 /* ---------- 유틸 ---------- */
 const $ = id => document.getElementById(id);
@@ -477,6 +481,7 @@ function renderLanes() {
     slot.innerHTML = phoneHtml();
     slot.querySelector(".phone").addEventListener("click", () => playLane(slot.closest(".lane")));
   });
+  primeLanes();
   syncPicks();
 }
 
@@ -604,7 +609,7 @@ function renderChips() {
     const b = document.createElement("button");
     b.type = "button"; b.className = "chip"; b.textContent = s.name;
     b.setAttribute("aria-pressed", String(s.id === state.screen));
-    b.addEventListener("click", () => { state.screen = s.id; renderChips(); renderLanes(); fitPhones(); });
+    b.addEventListener("click", () => { state.screen = s.id; renderChips(); renderLanes(); fitPhones(); armAutoplay(SCREEN_TARGET_IDS); });
     box.appendChild(b);
   });
 }
@@ -622,15 +627,56 @@ async function copyText(btn) {
   btn.textContent = "복사됨";
   setTimeout(() => { btn.textContent = before; }, COPIED_LABEL_MS);
 }
-/** 처음 화면에 보일 때 한 번 자동 재생한다. */
-function autoplayOnView() {
-  const targets = { "lanes-ease": "ease", "lanes-dur": "dur", "lanes-stg": "stg" };
-  const io = new IntersectionObserver(entries => entries.forEach(en => {
-    if (!en.isIntersecting) return;
-    io.unobserve(en.target);
-    playGroup(targets[en.target.id]);
-  }), { threshold: REPLAY_VISIBLE_RATIO });
-  Object.keys(targets).forEach(id => io.observe($(id)));
+const playAllSplash = () => document.querySelectorAll("#lanes-sp .lane").forEach(playSplash);
+/* 자동 재생 대상: 칸이 화면에 충분히 보일 때 한 번 재생한다.
+   anchor는 보임 여부를 볼 요소(화면 단계는 첫 휴대폰), ratio는 그 요소가 얼마나 보여야 재생하는지. */
+const AUTOPLAY_TARGETS = {
+  "lanes-ease": { play: () => playGroup("ease"), ratio: AUTOPLAY_VISIBLE_RATIO, anchor: () => firstPhone("lanes-ease") },
+  "lanes-dur": { play: () => playGroup("dur"), ratio: AUTOPLAY_VISIBLE_RATIO, anchor: () => firstPhone("lanes-dur") },
+  "lanes-stg": { play: () => playGroup("stg"), ratio: AUTOPLAY_VISIBLE_RATIO, anchor: () => firstPhone("lanes-stg") },
+  "lanes-sk": { play: startSkeletons, ratio: AUTOPLAY_SMALL_RATIO, anchor: () => $("lanes-sk") },
+  "lanes-sp": { play: playAllSplash, ratio: AUTOPLAY_SMALL_RATIO, anchor: () => $("lanes-sp") }
+};
+/** 화면(홈·온보딩·바텀시트)에 따라 목업이 바뀌는 단계 */
+const SCREEN_TARGET_IDS = ["lanes-ease", "lanes-dur", "lanes-stg"];
+const firstPhone = id => $(id).querySelector(".phone") || $(id);
+/** 요소가 지금 화면에서 충분히 보이는지(요소의 ratio만큼, 요소가 아주 크면 화면 높이의 일부만큼). */
+function isVisibleEnough(el, ratio) {
+  const r = el.getBoundingClientRect(), vh = window.innerHeight;
+  const visible = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+  return visible >= Math.min(r.height * ratio, vh * FIRST_VIEW_RATIO);
+}
+const autoplayObservers = {};
+const observedIds = new Map();
+/** ratio별 관찰자를 하나씩 만든다. 요소가 보이면 한 번 재생하고 관찰을 멈춘다. */
+function getAutoplayObserver(ratio) {
+  if (!autoplayObservers[ratio]) {
+    const io = new IntersectionObserver(entries => entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      io.unobserve(en.target);
+      AUTOPLAY_TARGETS[observedIds.get(en.target)].play();
+    }), { threshold: ratio });
+    autoplayObservers[ratio] = io;
+  }
+  return autoplayObservers[ratio];
+}
+/** 보이는 단계는 바로 재생하고, 아직 안 보이는 단계는 스크롤로 보일 때 재생하도록 걸어 둔다. */
+function armAutoplay(ids = Object.keys(AUTOPLAY_TARGETS)) {
+  ids.forEach(id => {
+    const target = AUTOPLAY_TARGETS[id], el = target.anchor(), io = getAutoplayObserver(target.ratio);
+    observedIds.set(el, id);
+    io.unobserve(el);
+    // 지금 이미 화면에서 보고 있는 단계(첫 진입의 Step 1 등)는 스크롤을 기다리지 않고 바로 재생한다.
+    if (isVisibleEnough(el, target.ratio)) target.play();
+    else io.observe(el);
+  });
+}
+/** 재생 전 목업을 시작 상태(아직 등장 전)에서 멈춰 둔다. 스크롤해 도착했을 때 처음부터 보이게 한다. */
+function primeLanes() {
+  document.querySelectorAll('.lane[data-group="ease"], .lane[data-group="dur"], .lane[data-group="stg"]').forEach(lane => {
+    playLane(lane);
+    lane.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = 0; });
+  });
 }
 function bind() {
   ["lanes-ease", "lanes-dur", "lanes-stg"].forEach(id => $(id).addEventListener("change", onPick));
@@ -638,15 +684,14 @@ function bind() {
   $("play-dur").onclick = () => playGroup("dur");
   $("play-stg").onclick = () => playGroup("stg");
   $("play-sk").onclick = startSkeletons;
-  $("play-sp").onclick = () => document.querySelectorAll("#lanes-sp .lane").forEach(playSplash);
+  $("play-sp").onclick = playAllSplash;
   $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", () => copyText(b)));
 }
 function init() {
   setTheme(DEFAULT_THEME);
-  renderChips(); renderLanes(); renderAppLanes(); bind(); fitPhones(); autoplayOnView();
+  renderChips(); renderLanes(); renderAppLanes(); bind(); fitPhones(); armAutoplay();
   window.addEventListener("resize", fitPhones);
-  document.querySelectorAll("#lanes-sp .lane").forEach(playSplash);
 }
 init();
 </script>
