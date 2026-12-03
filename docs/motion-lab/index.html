@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Run Smart 모션 토큰 비교실</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b7ff2c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+/* 색은 앱의 라이트·다크 팔레트와 같은 값 */
+:root {
+  --bg: #f4f4f5; --surface: #ffffff; --line: #e5e5e5; --fg: #111111; --muted: #66666a;
+  --accent: #111111; --accent-fg: #ffffff; --lime: #b7ff2c; --lime-fg: #000000;
+  --phone: #dcdce0; --skeleton-base: #e5e5e5; --skeleton-hl: rgba(255, 255, 255, 0.5);
+  --skeleton-hl-strong: rgba(255, 255, 255, 0.85); --skeleton-glow: #d3d3d3;
+  --code-bg: #111111; --code-fg: #f4f4f5; --level-good: #1a6fd6; --warn-bg: #fff6e5; --warn-fg: #8a5a00;
+  --font-ui: "Plus Jakarta Sans", "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #111111; --surface: #1f1f21; --line: #28282a; --fg: #ffffff; --muted: #8e8e90;
+  --accent: #b7ff2c; --accent-fg: #000000; --phone: #2c2c2f; --skeleton-base: #28282a;
+  --skeleton-hl: rgba(255, 255, 255, 0.07); --skeleton-hl-strong: rgba(255, 255, 255, 0.14);
+  --skeleton-glow: #424244; --code-bg: #0a0a0a; --level-good: #4da3ff; --warn-bg: #2e2513; --warn-fg: #ffc24b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 40px 16px 72px; display: grid; gap: 48px; }
+h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.25; margin: 0; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: 30px; margin: 0; letter-spacing: -.01em; }
+h3 { font-size: 22px; margin: 0; }
+.lead { color: var(--muted); font-size: 20px; max-width: 64ch; margin: 10px 0 0; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 15px; font-weight: 700; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+button { font: inherit; color: inherit; }
+/* 한글은 단어(어절) 단위로 줄바꿈하고, 마지막 줄에 한두 글자만 남지 않게 한다 */
+p, h1, h2, h3, .lane-desc { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; }
+/* 토큰 이름·값은 하이픈에서 끊기지 않게 통째로 둔다 */
+p .mono { white-space: nowrap; }
+button:focus-visible, .lane:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 상단 컨트롤 */
+.controls { margin-top: 24px; background: var(--surface); border-radius: 20px; padding: 20px; display: grid; gap: 12px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > .label { font-size: 17px; color: var(--muted); margin-right: 4px; }
+.chip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 10px 20px; font-size: 18px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+.check { display: inline-flex; gap: 6px; align-items: center; font-size: 18px; cursor: pointer; }
+.hint { margin: 0; font-size: 17px; color: var(--muted); }
+
+.section { display: grid; gap: 18px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.sec-head > div:first-child { flex: 1; min-width: 0; }
+.sec-head p { margin: 6px 0 0; color: var(--muted); font-size: 18px; max-width: none; }
+.play { border: 0; border-radius: 999px; padding: 12px 22px; font-size: 16px; font-weight: 700; cursor: pointer; background: var(--fg); color: var(--bg); }
+.play:hover { opacity: .88; }
+.notice { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 10px 14px; font-size: 15px; margin: 0; }
+
+/* 레인 */
+.lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.lane { background: var(--surface); border: 1px solid transparent; border-radius: 20px; padding: 14px; display: grid; gap: 12px; position: relative; align-content: start; }
+.lane.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.lane input { position: absolute; opacity: 0; pointer-events: none; }
+.lane-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lane-name { font-weight: 700; font-size: 22px; }
+.lane-val { font-size: 16px; white-space: nowrap; color: var(--muted); }
+.lane-desc { font-size: 16px; color: var(--muted); min-height: 4.5em; margin: 0; }
+.badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--lime); color: var(--lime-fg); margin-left: 6px; }
+.badge.old { background: var(--line); color: var(--muted); }
+.pick { font-size: 16px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pick::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); }
+.lane.on .pick { color: var(--fg); }
+.lane.on .pick::before { border: 4px solid var(--accent); }
+.curve { width: 100%; height: 56px; display: block; }
+.curve .grid { stroke: var(--line); stroke-width: 1; fill: none; }
+.curve .c { stroke: var(--fg); stroke-width: 2.5; fill: none; }
+
+/* 휴대폰 + 앱 목업 (앱 화면 비율·색을 단순화) */
+.phone { width: 100%; aspect-ratio: 223 / 340; overflow: hidden; border-radius: 22px; background: var(--phone); padding: 6px; border: 0; cursor: pointer; display: block; }
+.phone.short { aspect-ratio: 223 / 200; }
+/* 목업은 페이지 글자 크기와 무관하게 기준 크기로 그린다(전체는 --k로 확대) */
+.phone { font-size: 16px; display: flex; align-items: flex-start; justify-content: flex-start; }
+.phone > * { flex: none; }
+/* 화면 목업은 기준 크기(211px 너비)로 그린 뒤 칸 너비에 맞춰 통째로 키운다(--k는 fitPhones가 계산). */
+.phone > .screen, .phone > .sk-card, .phone > .splash { width: 211px; height: 328px; transform: scale(var(--k, 1)); transform-origin: 0 0; }
+.phone.short > .sk-card, .phone.short > .splash { height: 188px; }
+.screen { position: relative; height: 100%; border-radius: 17px; overflow: hidden; background: var(--bg); color: var(--fg); text-align: left; line-height: 1.4; }
+.s-status { height: 20px; display: flex; justify-content: space-between; padding: 5px 12px 0; font-size: 9px; font-weight: 700; }
+.s-body { position: absolute; inset: 24px 0 52px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.s-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.s-head span { font-size: 10px; color: var(--muted); }
+.s-title { font-size: 15px; font-weight: 700; letter-spacing: -.02em; margin: 4px 0 2px; }
+.s-card { background: var(--surface); border-radius: 14px; padding: 8px 10px; font-size: 10px; color: var(--muted); display: grid; gap: 2px; }
+.s-card b { font-size: 12px; color: var(--fg); }
+.s-score { grid-template-columns: 52px 1fr; align-items: center; gap: 10px; }
+.s-score svg { width: 52px; height: 52px; }
+.s-ring-bg { stroke: var(--line); } .s-ring-fg { stroke: var(--lime); }
+:root:not([data-theme="dark"]) .s-ring-fg { stroke: var(--fg); }
+.s-num { font-size: 20px; font-weight: 700; color: var(--fg); }
+.s-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.s-metrics i { font-style: normal; background: var(--surface); border-radius: 10px; text-align: center; padding: 6px 0; font-size: 10px; }
+.s-cta { position: absolute; left: 12px; right: 12px; bottom: 10px; background: var(--lime); color: var(--lime-fg); border-radius: 999px; text-align: center; font-size: 12px; font-weight: 700; padding: 10px 0; }
+.s-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 12px 0; }
+.s-steps i { height: 3px; border-radius: 2px; background: var(--line); }
+.s-steps i.on { background: var(--accent); }
+.s-field { background: var(--surface); border-radius: 12px; padding: 10px; font-size: 11px; display: flex; justify-content: space-between; color: var(--muted); }
+.s-field em { font-style: normal; color: var(--fg); font-weight: 700; }
+.s-ghost { height: 36px; border-radius: 12px; background: var(--surface); }
+.s-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.s-sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 7px; }
+.s-grab { width: 30px; height: 4px; border-radius: 2px; background: var(--line); align-self: center; }
+.s-row { display: flex; justify-content: space-between; font-size: 11px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.s-row em { font-style: normal; color: var(--level-good); font-weight: 700; }
+.s-sheet .s-cta { position: static; margin-top: 2px; }
+
+/* 스켈레톤: 앱의 Skeleton과 같은 그라디언트 구성 */
+.sk-card { height: 100%; border-radius: 17px; background: var(--bg); padding: 14px; display: grid; gap: 10px; align-content: center; }
+.sk { border-radius: 8px; background-color: var(--skeleton-base); background-repeat: no-repeat; background-size: 200% 100%; height: 14px; }
+.sk.shimmer { background-image: linear-gradient(90deg, transparent 0%, var(--sk-hl, var(--skeleton-hl)) 50%, transparent 100%); }
+.sk.circle { width: 56px; height: 56px; border-radius: 50%; }
+.sk.w60 { width: 60%; } .sk.w80 { width: 80%; }
+
+/* 스플래시 */
+.splash { height: 100%; border-radius: 17px; background: var(--lime); color: var(--lime-fg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+:root[data-theme="dark"] .splash { background: #111111; color: var(--lime); }
+.splash svg { width: 64px; height: 64px; }
+.splash p { margin: 0; font-size: 17px; font-weight: 700; font-style: italic; }
+
+/* 결과 */
+.out { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .out { grid-template-columns: 1fr; } }
+.codebox { background: var(--code-bg); color: var(--code-fg); border-radius: 16px; padding: 16px; display: grid; gap: 10px; min-width: 0; align-content: start; }
+.codebox-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: #9a9aa0; }
+.codebox pre { margin: 0; font-family: var(--font-mono); font-size: 15px; line-height: 1.7; overflow-x: auto; white-space: pre; }
+.codebox .chg { color: var(--lime); }
+.copy { font-size: 14px; font-weight: 700; border: 1px solid #3a3a3d; background: transparent; color: #f4f4f5; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.copy:hover { background: #262629; }
+.tip { font-size: 15px; color: var(--muted); margin: 4px 0 0; }
+footer { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Run Smart · Motion Token Lab</div>
+    <h1>같은 화면, 다른 움직임.<br>나란히 보고 모션 토큰 고르기</h1>
+    <p class="lead">Run Smart 앱 화면을 이징, 속도, 스태거별로 동시에 재생해 보고 마음에 드는 걸 하나씩 고르세요. 고른 값은 맨 아래에 모션 토큰 CSS와 규칙 문구로 만들어져요.</p>
+
+    <div class="controls">
+      <div class="row" id="screen-chips" role="group" aria-label="비교할 화면">
+        <span class="label">화면</span>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="reduce"> 모션 줄이기 미리보기</label>
+        <button class="chip" id="theme" type="button" aria-label="화면 테마 전환">테마: 다크</button>
+      </div>
+      <p class="hint">휴대폰을 누르면 그 칸만 다시 재생돼요. Step 1에서 고른 이징은 Step 2·3 재생에도 이어서 쓰이고, 고르기 전에는 첫 번째 후보를 써요.</p>
+    </div>
+  </header>
+
+  <section class="section" aria-labelledby="h-ease">
+    <div class="sec-head">
+      <div>
+        <div class="eyebrow">Step 1</div>
+        <h2 id="h-ease">이징: 어떻게 움직일까</h2>
+        <p>모두 <span class="mono">400ms</span>로 같은 시간 동안 움직여요. 곡선 모양만 달라요. 이 값이 <span class="mono">--motion-ease-main</span>(들어오는 요소) 토큰이 돼요.</p>
+      </div>
+      <button class="play" id="play-ease" type="button">▶ 4개 동시 재생</button>
+    </div>
+    <div class="lanes" id="lanes-ease"></div>
+  </section>
+
+  <section class="section" aria-labelledby="h-dur">
+    <div class="sec-head">
+      <div>
+        <div class="eyebrow">Step 2</div>
+        <h2 id="h-dur">듀레이션: 얼마나 걸릴까</h2>
+        <p>Step 1에서 고른 <span class="mono" id="dur-ease-label">ease-main</span> 곡선으로 시간만 바꿔요. 화면 전환·시트 열림·섹션 등장에 쓰는 <span class="mono">--motion-duration-normal</span>이 돼요. (fast 200ms·slow 640ms는 기본값으로 함께 정해요.)</p>
+      </div>
+      <button class="play" id="play-dur" type="button">▶ 4개 동시 재생</button>
+    </div>
+    <div class="lanes" id="lanes-dur"></div>
+  </section>
+
+  <section class="section" aria-labelledby="h-stg">
+    <div class="sec-head">
+      <div>
+        <div class="eyebrow">Step 3</div>
+        <h2 id="h-stg">스태거: 요소들이 몇 박자로 들어올까</h2>
+        <p>화면 안 요소가 하나씩 시차를 두고 등장하는 간격(<span class="mono">--motion-stagger</span>)이에요. 홈은 섹션, 온보딩은 제목·입력 카드, 시트는 근거 줄이 차례로 들어와요.</p>
+      </div>
+      <button class="play" id="play-stg" type="button">▶ 4개 동시 재생</button>
+    </div>
+    <div class="lanes" id="lanes-stg"></div>
+  </section>
+
+  <section class="section" aria-labelledby="h-app">
+    <div class="sec-head">
+      <div>
+        <div class="eyebrow">Step 4 · 토큰 예외</div>
+        <h2 id="h-app">브랜드 모션: 스켈레톤·스플래시</h2>
+        <p>공통 토큰과 별개로 따로 맞추는 모션이에요. 로딩과 첫인상에 어떤 움직임이 어울리는지 비교해 보세요. (고르기보다 참고용이에요.)</p>
+      </div>
+    </div>
+    <div class="sec-head">
+      <div>
+        <h3>스켈레톤 쉬머</h3>
+        <p>하이라이트가 지나가는 쉬머와 제자리 깜빡임을 비교해요. 깜빡임은 배경과 대비가 작아 멈춘 것처럼 보일 수 있고, 모션 줄이기 사용자에겐 면 색 변화(glow)가 대안이에요.</p>
+      </div>
+      <button class="play" id="play-sk" type="button">↺ 처음부터 다시</button>
+    </div>
+    <div class="lanes" id="lanes-sk"></div>
+    <div class="sec-head">
+      <div>
+        <h3>스플래시</h3>
+        <p>로고 확대에 어떤 곡선을 쓰는지 비교해요. 감속이 아주 강한 곡선(<span class="mono">0,0,0,1</span>)은 짧은 거리의 확대가 첫 몇 프레임에 끝나 모션이 안 보일 수 있어요.</p>
+      </div>
+      <button class="play" id="play-sp" type="button">▶ 3개 동시 재생</button>
+    </div>
+    <div class="lanes" id="lanes-sp"></div>
+  </section>
+
+  <section class="section" aria-labelledby="h-out">
+    <div>
+      <div class="eyebrow">Result</div>
+      <h2 id="h-out">내 모션 토큰</h2>
+      <p class="tip">Step 1~3에서 고른 값이 반영돼요. 프로젝트 CSS에 붙이고, 오른쪽 규칙을 CLAUDE.md에 넣으면 화면을 따로 요청해도 같은 서비스처럼 움직여요.</p>
+    </div>
+    <div class="out">
+      <div class="codebox">
+        <div class="codebox-top"><span>tokens.css</span><button class="copy" type="button" data-target="code-css">복사</button></div>
+        <pre id="code-css"></pre>
+      </div>
+      <div class="codebox">
+        <div class="codebox-top"><span>CLAUDE.md에 넣을 규칙</span><button class="copy" type="button" data-target="code-rule">복사</button></div>
+        <pre id="code-rule" style="white-space:pre-wrap"></pre>
+      </div>
+    </div>
+  </section>
+
+  <footer>Run Smart 모션 토큰 비교실 · 후보 값은 Run Smart 앱에서 쓰던 값을 포함해요</footer>
+</div>
+
+<script>
+/* ---------- 상수: 비교 후보와 함께 정해 둘 기본값 ---------- */
+const APP = {
+  durFast: 200, durNormal: 400, durSlow: 640,
+  easeMain: [0, 0, 0, 1], easeExit: [0.3, 0, 1, 1],
+  stagger: 60, distSm: 8, distMd: 24
+};
+const BASE_DUR = APP.durNormal;
+const SPLASH = { logoMs: 800, textMs: 500, textDelayMs: 250, logoEase: [0.16, 1, 0.3, 1] };
+const SKELETON = { currentMs: 2000, previousMs: 1400, glowMs: APP.durSlow * 2 };
+const REPLAY_VISIBLE_RATIO = 0.5;
+const COPIED_LABEL_MS = 1200;
+const PHONE_BASE_WIDTH = 211; /* 목업을 그린 기준 너비(px) */
+const PHONE_PADDING = 12; /* 휴대폰 테두리 좌우 합 */
+/* 앱이 다크 기본이라 비교실도 다크로 시작한다. 버튼으로 라이트로 바꿀 수 있다. */
+const DEFAULT_THEME = "dark";
+
+const EASINGS = [
+  { id: "main", name: "ease-main", v: APP.easeMain, desc: "Decelerate. 빠르게 들어와 부드럽게 멈춰요. 등장하는 요소에 잘 맞아요." },
+  { id: "splash", name: "Splash 곡선", v: SPLASH.logoEase, desc: "감속이 덜해 끝까지 움직임이 보여요. 스플래시 로고에 쓰는 곡선." },
+  { id: "standard", name: "Standard", v: [0.4, 0, 0.2, 1], desc: "천천히 출발해 천천히 멈춰요. 무난하지만 등장엔 굼떠 보일 수 있어요." },
+  { id: "overshoot", name: "Overshoot", v: [0.34, 1.56, 0.64, 1], desc: "살짝 넘쳤다 돌아와요. 러닝 앱엔 가볍게 튀는 느낌이라 강조용으로만." }
+];
+const DURS = [
+  { v: 280, desc: "빠릿해요. 짧은 이동엔 좋지만 시트처럼 큰 면은 급해 보일 수 있어요." },
+  { v: 400, desc: "화면 전환·바텀시트 열림·섹션 등장에 무난한 길이." },
+  { v: 520, desc: "조금 여유로워요. 온보딩 전환이 또렷해지는 대신 느려질 수 있어요." },
+  { v: 640, desc: "느리다고 느끼는 기준선. 점수 링처럼 강조할 요소에만 어울려요." }
+];
+const STGS = [
+  { v: 0, desc: "한 번에 등장. 비교 기준이에요." },
+  { v: 30, desc: "촘촘해요. 요소가 많을 때." },
+  { v: 60, desc: "리듬이 또렷하고 무난해요." },
+  { v: 90, desc: "천천히 펼쳐져요. 요소가 적을 때, 총 시간이 길어져요." }
+];
+const SCREEN_LIST = [
+  { id: "home", name: "홈 (섹션 순차 등장)" },
+  { id: "onboarding", name: "온보딩 단계 전환" },
+  { id: "sheet", name: "바텀시트 (점수 근거)" }
+];
+const state = { screen: "home", ease: null, dur: null, stg: null };
+
+/* ---------- 유틸 ---------- */
+const $ = id => document.getElementById(id);
+const bez = v => `cubic-bezier(${v.join(", ")})`;
+const easeObj = id => EASINGS.find(e => e.id === (id || state.ease)) || EASINGS[0];
+const isReduced = () => $("reduce").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** 모션 줄이기 중에는 앱 전역 규칙처럼 거의 0ms로 끝낸다. */
+const ms = value => (isReduced() ? 1 : value);
+
+/* ---------- 화면 목업 ---------- */
+const STATUS = `<div class="s-status"><span>9:41</span><span>●●● ▮</span></div>`;
+const RING = `<svg viewBox="0 0 52 52" aria-hidden="true"><circle class="s-ring-bg" cx="26" cy="26" r="21" fill="none" stroke-width="6"/><circle class="s-ring-fg" cx="26" cy="26" r="21" fill="none" stroke-width="6" stroke-linecap="round" stroke-dasharray="108 132" transform="rotate(-90 26 26)"/></svg>`;
+const SCREENS = {
+  home: () => `${STATUS}<div class="s-body">
+    <div class="blk s-head"><b>오늘 러닝</b><span>성수동 · 18°</span></div>
+    <div class="blk s-card s-score">${RING}<div><span class="s-num">82</span><br>러닝하기 좋아요</div></div>
+    <div class="blk s-metrics"><i>기온 18°</i><i>미세먼지 좋음</i><i>바람 2m/s</i></div>
+    <div class="blk s-card"><span>베스트 시간</span><b>오후 6시 · 91점</b></div>
+    <div class="blk s-card"><span>복장</span><b>반팔 + 반바지</b></div></div>
+    <div class="s-cta">러닝 시작하기</div>`,
+  onboarding: () => `${STATUS}<div class="s-steps"><i class="on"></i><i class="on"></i><i></i></div><div class="s-body">
+    <div class="blk s-title">달리는 환경을<br>알려주세요</div>
+    <div class="blk s-field">주로 달리는 시간<em>저녁</em></div>
+    <div class="blk s-field">더위 민감도<em>보통</em></div>
+    <div class="blk s-field">미세먼지 민감도<em>높음</em></div></div>
+    <div class="s-cta">다음</div>`,
+  sheet: () => `${STATUS}<div class="s-body"><div class="s-title">오늘 러닝</div><div class="s-ghost"></div><div class="s-ghost"></div></div>
+    <div class="s-scrim"></div>
+    <div class="s-sheet"><div class="s-grab"></div>
+      <div class="blk s-title" style="margin:2px 0">82점, 이래서요</div>
+      <div class="blk s-row">기온 18°<em>-0점</em></div>
+      <div class="blk s-row">미세먼지 보통<em>-6점</em></div>
+      <div class="blk s-row">일조 · 해 진 뒤<em>-12점</em></div>
+      <div class="blk s-cta">확인</div></div>`
+};
+const phoneHtml = () => `<button class="phone" type="button" aria-label="이 칸 다시 재생"><div class="screen">${SCREENS[state.screen]()}</div></button>`;
+
+/* ---------- 재생: Web Animations API ---------- */
+const RISE = [{ opacity: 0, transform: `translateY(${APP.distMd}px)` }, { opacity: 1, transform: "translateY(0)" }];
+const SLIDE = [{ opacity: 0, transform: `translateX(${APP.distMd}px)` }, { opacity: 1, transform: "translateX(0)" }];
+const WHOLE = {
+  home: [{ sel: ".s-body", frames: RISE }],
+  onboarding: [{ sel: ".s-body", frames: SLIDE }],
+  sheet: [
+    { sel: ".s-sheet", frames: [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }] },
+    { sel: ".s-scrim", frames: [{ opacity: 0 }, { opacity: 1 }], linear: true }
+  ]
+};
+
+/** 화면 안 모든 애니메이션을 취소해 처음 상태로 되돌린다. */
+function resetScreen(scr) {
+  scr.getAnimations({ subtree: true }).forEach(a => a.cancel());
+}
+/** 화면 전체가 한 덩어리로 들어오는 모션(홈은 떠오름, 온보딩은 옆에서, 시트는 아래에서). */
+function playWhole(laneEl, durMs, easing) {
+  const scr = laneEl.querySelector(".screen");
+  resetScreen(scr);
+  WHOLE[state.screen].forEach(({ sel, frames, linear }) => {
+    scr.querySelector(sel).animate(frames, { duration: ms(durMs), easing: linear ? "linear" : easing, fill: "both" });
+  });
+}
+/** 요소가 gap 간격으로 차례로 떠오르는 모션. 시트는 시트 자체는 그대로 두고 내용만 움직인다. */
+function playStagger(laneEl, gap) {
+  const scr = laneEl.querySelector(".screen");
+  resetScreen(scr);
+  scr.querySelectorAll(".blk").forEach((el, i) => {
+    el.animate(RISE, { duration: ms(state.dur || BASE_DUR), easing: bez(easeObj().v), delay: isReduced() ? 0 : i * gap, fill: "both" });
+  });
+}
+function playLane(el) {
+  const { group, key } = el.dataset;
+  if (group === "ease") playWhole(el, BASE_DUR, bez(easeObj(key).v));
+  if (group === "dur") playWhole(el, Number(key), bez(easeObj().v));
+  if (group === "stg") playStagger(el, Number(key));
+}
+const playGroup = g => document.querySelectorAll(`.lane[data-group="${g}"]`).forEach(playLane);
+
+/* ---------- 레인 그리기 ---------- */
+/** 베지에 곡선을 작은 SVG로 그린다. */
+function curveSvg(v) {
+  const [x1, y1, x2, y2] = v, X = x => 4 + x * 92, Y = y => 46 - y * 40;
+  return `<svg class="curve" viewBox="0 -10 100 66" preserveAspectRatio="none" aria-hidden="true">
+    <path class="grid" d="M4 46H96M4 6H96"/>
+    <path class="c" d="M${X(0)} ${Y(0)} C${X(x1)} ${Y(y1)} ${X(x2)} ${Y(y2)} ${X(1)} ${Y(1)}"/></svg>`;
+}
+function laneHtml({ group, key, name, val, desc, extra, selectable = true, body }) {
+  const pick = selectable ? `<label class="pick"><input type="radio" name="${group}" value="${key}">이걸로 고르기</label>` : "";
+  return `<div class="lane" data-group="${group}" data-key="${key}">
+    <div class="lane-top"><span class="lane-name">${name}</span><span class="lane-val mono">${val}</span></div>
+    ${body || `<div data-phone></div>`}${extra || ""}
+    <p class="lane-desc">${desc}</p>${pick}</div>`;
+}
+function renderLanes() {
+  $("lanes-ease").innerHTML = EASINGS.map(e => laneHtml({ group: "ease", key: e.id, name: e.name, val: e.v.join(", "), desc: e.desc, extra: curveSvg(e.v) })).join("");
+  $("lanes-dur").innerHTML = DURS.map(d => laneHtml({ group: "dur", key: d.v, name: `${d.v}ms`, val: "", desc: d.desc })).join("");
+  $("lanes-stg").innerHTML = STGS.map(s => laneHtml({ group: "stg", key: s.v, name: `${s.v}ms`, val: "간격", desc: s.desc })).join("");
+  document.querySelectorAll(".lane [data-phone]").forEach(slot => {
+    slot.innerHTML = phoneHtml();
+    slot.querySelector(".phone").addEventListener("click", () => playLane(slot.closest(".lane")));
+  });
+  syncPicks();
+}
+
+/* ---------- 선택 상태 ---------- */
+/** 상태값과 라디오·강조 테두리를 맞춘다. */
+function syncPicks() {
+  document.querySelectorAll(".lane input").forEach(input => {
+    const lane = input.closest(".lane"), g = lane.dataset.group;
+    input.checked = String(state[g]) === lane.dataset.key;
+    lane.classList.toggle("on", input.checked);
+  });
+  $("dur-ease-label").textContent = easeObj().name;
+  renderResult();
+}
+function onPick(e) {
+  const lane = e.target.closest(".lane");
+  if (!lane || !lane.querySelector("input")) return;
+  const g = lane.dataset.group, raw = lane.dataset.key;
+  state[g] = g === "ease" ? raw : Number(raw);
+  syncPicks();
+}
+
+/* ---------- 결과: 고른 값으로 토큰 만들기 ---------- */
+const PENDING = "/* 선택 전: 위에서 골라 주세요 */";
+/** 토큰 한 줄의 이름·값·고름 여부. 고르지 않은 항목은 값 대신 안내를 둔다. */
+function tokenLines() {
+  const ease = state.ease ? bez(easeObj().v) : null;
+  return [
+    ["--motion-duration-fast", `${APP.durFast}ms`, false],
+    ["--motion-duration-normal", state.dur && `${state.dur}ms`, true],
+    ["--motion-duration-slow", `${APP.durSlow}ms`, false],
+    ["--motion-ease-main", ease, true],
+    ["--motion-ease-exit", bez(APP.easeExit), false],
+    ["--motion-stagger", state.stg !== null && `${state.stg}ms`, true],
+    ["--motion-distance-sm", `${APP.distSm}px`, false],
+    ["--motion-distance-md", `${APP.distMd}px`, false]
+  ];
+}
+const escapeHtml = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+function renderResult() {
+  const lines = tokenLines();
+  const body = lines.map(([name, value, picked]) => {
+    const text = value || value === 0 ? `  ${name}: ${value};` : `  ${name}: ; ${PENDING}`;
+    return picked ? `<span class="chg">${escapeHtml(text)}</span>` : escapeHtml(text);
+  }).join("\n");
+  $("code-css").innerHTML = `/* 초록색은 비교해서 고른 값, 나머지는 함께 정하는 기본값 */\n:root {\n${body}\n}`;
+  $("code-rule").textContent = ruleText();
+}
+/** 규칙 문구. 값이 바뀌었으면 함께 고칠 파일을 덧붙인다. */
+function ruleText() {
+  const rules = [
+    "애니메이션은 tokens.css의 --motion-* 토큰만 사용할 것.",
+    "새 화면에서 ms 값이나 cubic-bezier를 직접 쓰지 말 것.",
+    "여러 요소가 등장할 때는 --motion-stagger 간격으로 순서대로 보여줄 것.",
+    "스플래시·스켈레톤은 공통 토큰을 쓰지 않는 예외로 둘 것.",
+    "페이지 래퍼에는 transform을 거는 애니메이션(animate-in)을 쓰지 말 것."
+  ];
+  return rules.join("\n");
+}
+
+/* ---------- Step 4: 스켈레톤·스플래시 ---------- */
+const SK_LANES = [
+  { key: "now", name: "느린 쉬머", val: "2000ms linear", desc: "약한 하이라이트가 천천히 지나가요. 차분해요." },
+  { key: "prev", name: "빠른 쉬머", val: "1400ms", desc: "하이라이트가 더 강하고 빨라요. 로딩이 활발해 보이지만 튈 수 있어요." },
+  { key: "blink", name: "제자리 깜빡임", val: "1→0.5", desc: "위치 이동 없이 밝기만 바뀌어요. 대비가 작아 멈춘 것처럼 보일 수 있어요." },
+  { key: "glow", name: "모션 줄이기 glow", val: "1280ms 면 색", desc: "모션 줄이기 사용자가 보는 모습. 위치 이동 없이 면 색만 천천히 바뀌어요." }
+];
+const SPLASH_LANES = [
+  { key: "now", name: "Splash 곡선", val: "800ms · 0.16,1,0.3,1", logoEase: bez(SPLASH.logoEase), textEase: "ease-out", desc: "로고는 따로 맞춘 곡선, 글자는 250ms 늦게 ease-out." },
+  { key: "main", name: "ease-main", val: "800ms · 0,0,0,1", logoEase: bez(APP.easeMain), textEase: bez(APP.easeMain), desc: "감속이 강해 첫 몇 프레임에 끝나요. '모션이 사라졌다'는 피드백이 나온 안." },
+  { key: "over", name: "Overshoot", val: "800ms · 0.34,1.56,…", logoEase: bez(EASINGS[3].v), textEase: "ease-out", desc: "로고가 살짝 튀어요. 브랜드 첫인상엔 가볍다고 판단해 채택하지 않았어요." }
+];
+/* 앱의 실제 로고(src/assets/logo-mark.svg). 스플래시처럼 글자색(currentColor)으로 칠한다. */
+const LOGO_SVG = `<svg viewBox="0 0 512 512" aria-hidden="true"><g transform="translate(256 256) scale(.268) translate(-982 -954)" fill="currentColor" stroke="currentColor" stroke-width="26" stroke-linejoin="round"><path d="M425 298H1195C1400 298 1545 470 1545 665C1545 800 1470 900 1340 985L1710 1360Q1735 1385 1715 1405Q1705 1410 1690 1410H1500Q1470 1408 1450 1385L985 925Q968 905 982 893Q992 886 1008 885L1110 880C1230 870 1315 780 1315 665C1315 560 1230 475 1125 475H620C560 475 510 445 485 415L405 332Q392 315 402 303Q408 298 425 298Z"/><path d="M550 620H1120Q1140 620 1146 638Q1148 652 1135 665L1045 755C1025 775 1000 788 975 788H618L1330 1495Q1350 1515 1357 1540C1366 1580 1335 1610 1295 1610H470C430 1610 390 1595 350 1565L255 1475Q240 1460 250 1442Q257 1430 275 1430H1003L425 870C390 835 375 800 375 755C375 680 450 620 550 620Z"/></g></svg>`;
+function skBody(key) {
+  const shimmer = key === "glow" || key === "blink" ? "" : " shimmer";
+  const hl = key === "prev" ? ' style="--sk-hl:var(--skeleton-hl-strong)"' : "";
+  return `<div class="phone short"><div class="sk-card"><div class="sk circle${shimmer}" data-sk="${key}"${hl}></div>
+    <div class="sk w80${shimmer}" data-sk="${key}"${hl}></div><div class="sk w60${shimmer}" data-sk="${key}"${hl}></div></div></div>`;
+}
+const SK_PLAN = {
+  now: el => el.animate({ backgroundPosition: ["250% 0", "-150% 0"] }, { duration: SKELETON.currentMs, iterations: Infinity, easing: "linear" }),
+  prev: el => el.animate({ backgroundPosition: ["250% 0", "-150% 0"] }, { duration: SKELETON.previousMs, iterations: Infinity, easing: "linear" }),
+  blink: el => el.animate({ opacity: [1, 0.5] }, { duration: SKELETON.glowMs, iterations: Infinity, direction: "alternate", easing: "ease-in-out" }),
+  glow: el => el.animate({ backgroundColor: ["var(--skeleton-base)", "var(--skeleton-glow)"] }, { duration: SKELETON.glowMs, iterations: Infinity, direction: "alternate", easing: "ease-in-out" })
+};
+/** 스켈레톤 애니메이션은 모션 줄이기 미리보기와 무관하게 항상 돈다(앱의 예외 규칙과 같음). */
+function startSkeletons() {
+  document.querySelectorAll("#lanes-sk .sk").forEach(el => {
+    el.getAnimations().forEach(a => a.cancel());
+    SK_PLAN[el.dataset.sk](el);
+  });
+}
+function spBody() {
+  return `<div class="phone short"><div class="splash">${LOGO_SVG}<p>Run Smart</p></div></div>`;
+}
+function playSplash(laneEl) {
+  const spec = SPLASH_LANES.find(l => l.key === laneEl.dataset.key);
+  const logo = laneEl.querySelector(".splash svg"), text = laneEl.querySelector(".splash p");
+  [logo, text].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+  logo.animate([{ opacity: 0, transform: "scale(0.8)" }, { opacity: 1, transform: "scale(1)" }], { duration: ms(SPLASH.logoMs), easing: spec.logoEase, fill: "both" });
+  text.animate([{ opacity: 0, transform: `translateY(${APP.distSm}px)` }, { opacity: 1, transform: "translateY(0)" }],
+    { duration: ms(SPLASH.textMs), delay: isReduced() ? 0 : SPLASH.textDelayMs, easing: spec.textEase, fill: "both" });
+}
+function renderAppLanes() {
+  $("lanes-sk").innerHTML = SK_LANES.map(l => laneHtml({ group: "sk", key: l.key, name: l.name, val: l.val, desc: l.desc, selectable: false, body: skBody(l.key) })).join("");
+  $("lanes-sp").innerHTML = SPLASH_LANES.map(l => laneHtml({ group: "sp", key: l.key, name: l.name, val: l.val, desc: l.desc, selectable: false, body: spBody() })).join("");
+  document.querySelectorAll("#lanes-sp .phone").forEach(p => p.addEventListener("click", () => playSplash(p.closest(".lane"))));
+  startSkeletons();
+}
+
+/** 휴대폰 칸 너비에 맞춰 목업을 키운다. */
+function fitPhones() {
+  document.querySelectorAll(".phone").forEach(p => {
+    p.style.setProperty("--k", (p.clientWidth - PHONE_PADDING) / PHONE_BASE_WIDTH);
+  });
+}
+
+/* ---------- 화면 칩·테마·복사·초기화 ---------- */
+function renderChips() {
+  const box = $("screen-chips");
+  box.querySelectorAll(".chip").forEach(c => c.remove());
+  SCREEN_LIST.forEach(s => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = s.name;
+    b.setAttribute("aria-pressed", String(s.id === state.screen));
+    b.addEventListener("click", () => { state.screen = s.id; renderChips(); renderLanes(); fitPhones(); });
+    box.appendChild(b);
+  });
+}
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").textContent = theme === "dark" ? "테마: 다크" : "테마: 라이트";
+}
+async function copyText(btn) {
+  const text = $(btn.dataset.target).textContent;
+  try { await navigator.clipboard.writeText(text); } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  const before = btn.textContent;
+  btn.textContent = "복사됨";
+  setTimeout(() => { btn.textContent = before; }, COPIED_LABEL_MS);
+}
+/** 처음 화면에 보일 때 한 번 자동 재생한다. */
+function autoplayOnView() {
+  const targets = { "lanes-ease": "ease", "lanes-dur": "dur", "lanes-stg": "stg" };
+  const io = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    playGroup(targets[en.target.id]);
+  }), { threshold: REPLAY_VISIBLE_RATIO });
+  Object.keys(targets).forEach(id => io.observe($(id)));
+}
+function bind() {
+  ["lanes-ease", "lanes-dur", "lanes-stg"].forEach(id => $(id).addEventListener("change", onPick));
+  $("play-ease").onclick = () => playGroup("ease");
+  $("play-dur").onclick = () => playGroup("dur");
+  $("play-stg").onclick = () => playGroup("stg");
+  $("play-sk").onclick = startSkeletons;
+  $("play-sp").onclick = () => document.querySelectorAll("#lanes-sp .lane").forEach(playSplash);
+  $("theme").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", () => copyText(b)));
+}
+function init() {
+  setTheme(DEFAULT_THEME);
+  renderChips(); renderLanes(); renderAppLanes(); bind(); fitPhones(); autoplayOnView();
+  window.addEventListener("resize", fitPhones);
+  document.querySelectorAll("#lanes-sp .lane").forEach(playSplash);
+}
+init();
+</script>
+</body>
+</html>
