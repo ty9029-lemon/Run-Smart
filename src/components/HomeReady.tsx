@@ -20,6 +20,7 @@ import { useScoreReasons } from '../hooks/useScoreReasons';
 import { buildDummyGuide } from '../data/dummyGuide';
 import { getActivityMeta } from '../constants/activities';
 import { useActiveSession } from '../hooks/useActiveSession';
+import { useHourReminder } from '../hooks/useHourReminder';
 import { useAppReview } from '../hooks/useAppReview';
 import { useElapsedSinceMount } from '../hooks/useElapsedSinceMount';
 import { useFeedbackPrompt } from '../hooks/useFeedbackPrompt';
@@ -49,7 +50,7 @@ import { getDepartureStatus } from '../lib/departureStatus';
 import { calcPersonalFeelsLike } from '../lib/feelsLike';
 import { elapsedSeconds, isTooShortToRecord } from '../lib/formatElapsed';
 import { formatHourLabel, formatTime } from '../lib/formatTime';
-import { CTA_IDS } from '../constants/analytics';
+import { isOpenedFromPush, parseReminderHour, stripReminderParams } from '../lib/reminderLink';
 import { skipFeedback } from '../lib/skipFeedback';
 import { buildBestTimeCards } from '../lib/bestTimes';
 import { recommendOutfit } from '../lib/outfit';
@@ -154,13 +155,15 @@ export default function HomeReady({
   const bestTimeCards = buildBestTimeCards(scores, now, profile.activityTimeSlots);
   // 오늘 추천이 없으면 차트 제목이 안내할 다음 추천 시간 (내일 카드)
   const nextRecommendation = bestTimeCards.find((card) => card.label.startsWith('내일'));
-  const [pickedHour, setPickedHour] = useState<number | null>(null);
-  // 직접 고른 시각이 없으면 추천 시각, 그것도 없으면 지금 시각을 보여준다
-  const selectedHour = pickedHour ?? best?.hour ?? upcomingHourly[0]?.hour ?? null;
+  // 알림을 눌러 열었다면(?hour=18) 그 시각을 먼저 고른다
+  const [pickedHour, setPickedHour] = useState<number | null>(() => parseReminderHour(window.location.search));
+  // 직접 고른 시각이 없으면 추천 시각, 그것도 없으면 지금 시각을 보여준다. (목록에 없는 시각은 무시)
+  const validPickedHour = upcomingHourly.some((h) => h.hour === pickedHour) ? pickedHour : null;
+  const selectedHour = validPickedHour ?? best?.hour ?? upcomingHourly[0]?.hour ?? null;
   const selectedIndex = upcomingHourly.findIndex((h) => h.hour === selectedHour);
   const selectedWeather = selectedIndex >= 0 ? upcomingHourly[selectedIndex] : null;
-  // 알림 수요 확인 버튼을 누른 시각 (다른 시각을 고르면 버튼이 다시 보인다)
-  const [reminderHour, setReminderHour] = useState<number | null>(null);
+  // 알림 예약 상태 (다른 시각을 고르면 버튼이 다시 보인다)
+  const { requestReminder, statusFor } = useHourReminder();
   // 지금 시각을 고른 경우는 비교할 대상이 같아 비교하지 않는다
   const hourDeltas = useHourScoreDeltas(
     selectedHour === nowHour ? null : selectedWeather,
@@ -174,6 +177,16 @@ export default function HomeReady({
   // 가이드 문단이 이미 말한 장비는 복장 이유 줄에서 뺀다
   const guideText = guide.state === 'ready' ? formatGuideParagraph(guide.data) : '';
   const outfitReason = buildOutfitReason(feelsLike, current, activity, outfit, guideText);
+
+  // 푸시 알림을 눌러 열었으면 한 번 기록하고, 새로고침해도 다시 적용되지 않게 주소의 알림용 쿼리를 지운다
+  useEffect(() => {
+    const { search, pathname, hash } = window.location;
+    const hour = parseReminderHour(search);
+    const fromPush = isOpenedFromPush(search);
+    if (!fromPush && hour === null) return;
+    if (fromPush) trackEvent(ANALYTICS_EVENTS.pushOpened, hour === null ? {} : { hour });
+    window.history.replaceState(window.history.state, '', `${pathname}${stripReminderParams(search)}${hash}`);
+  }, []);
 
   // 활동이나 점수가 바뀌어 새 결과가 보일 때마다 전송
   useEffect(() => {
@@ -193,17 +206,16 @@ export default function HomeReady({
     setLastActivity(next);
   };
 
-  /** 선택한 시간대의 러닝 알림 관심을 기록한다. (알림 기능은 아직 없어 수요만 측정) */
+  /** 선택한 시간대의 알림을 예약한다. (권한 요청은 버튼을 누른 직후에 해야 한다) */
   const handleRequestReminder = () => {
     if (!selectedWeather) return;
-    trackEvent(ANALYTICS_EVENTS.ctaClicked, {
-      cta: CTA_IDS.hourReminder,
+    void requestReminder({
       activity,
       hour: selectedWeather.hour,
-      score: scores[selectedIndex]?.score ?? 0,
       isTomorrow: isTomorrowIndex(selectedIndex, nowHour),
+      score: scores[selectedIndex]?.score ?? 0,
+      now,
     });
-    setReminderHour(selectedWeather.hour);
   };
 
   /** 출발을 히스토리에 기록하고 토스트를 띄운다. */
@@ -343,7 +355,7 @@ export default function HomeReady({
         {selectedWeather && (
           <ReminderInterestButton
             hourLabel={`${isTomorrowIndex(selectedIndex, nowHour) ? '내일 ' : ''}${formatHourLabel(selectedWeather.hour)}`}
-            isRequested={reminderHour === selectedWeather.hour}
+            status={statusFor(selectedWeather.hour)}
             onRequest={handleRequestReminder}
             activity={activity}
           />
