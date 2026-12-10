@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import LocationStatus from '../components/LocationStatus';
 import ProfileForm from '../components/ProfileForm';
+import ReminderList from '../components/ReminderList';
 import ThemeSelector from '../components/ThemeSelector';
 import { CTA_IDS } from '../constants/analytics';
 import { SETTINGS_SAVED_STATE } from '../constants/navigation';
@@ -67,6 +68,7 @@ export default function Settings() {
       </header>
       <ProfileForm draft={draft} error={error} onChange={onChange} />
       <ThemeSelector />
+      <ReminderList />
       <section className="rounded-panel bg-card p-6">
         <LocationStatus
           status={locationStatus}

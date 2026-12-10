@@ -1,0 +1,21 @@
+# 알림 예약 발송: 15분마다 운영 서버의 발송 API를 호출한다.
+# 필요한 저장소 시크릿: PUSH_DISPATCH_SECRET (Vercel 환경변수와 같은 값)
+name: push-dispatch
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: 발송 API 호출
+        env:
+          PUSH_DISPATCH_SECRET: ${{ secrets.PUSH_DISPATCH_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 60 \
+            -X POST "https://runners-fit.vercel.app/api/push-dispatch" \
+            -H "Authorization: Bearer ${PUSH_DISPATCH_SECRET}"

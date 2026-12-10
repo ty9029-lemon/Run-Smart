@@ -28,10 +28,18 @@ export const MESSAGES = {
     '기기의 위치 서비스도 확인해 주세요. iPhone은 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹사이트에서 "앱을 사용하는 동안"으로, Android는 설정의 위치 기능과 브라우저 앱의 위치 권한을 확인해 주세요.',
 } as const;
 
-/** 시간대 러닝 알림 수요 확인 문구 */
+/** 시간대 러닝 알림 문구 */
 export const REMINDER_MESSAGES = {
   button: (hourLabel: string) => `${hourLabel} 러닝 알림 받기`,
-  requested: '알림 기능은 아직 준비 중이에요. 관심 남겨 주셔서 고마워요!',
+  working: '알림을 준비하고 있어요…',
+  scheduled: (hourLabel: string) => `${hourLabel} 전에 알려드릴게요. 알림이 몇 분 늦을 수 있어요.`,
+  tooSoon: '곧 시작하는 시간이라 알림을 예약할 수 없어요. 다른 시간을 골라 주세요.',
+  needsInstall:
+    'iPhone은 공유 버튼 → "홈 화면에 추가"로 앱을 설치한 뒤, 설치한 앱에서 다시 눌러 주세요.',
+  inApp: '앱 안의 브라우저에서는 알림을 받을 수 없어요. Safari나 Chrome에서 열어 주세요.',
+  denied: '알림이 꺼져 있어요. 기기 설정에서 이 앱의 알림을 허용한 뒤 다시 눌러 주세요.',
+  unsupported: '이 브라우저는 알림을 지원하지 않아요.',
+  failed: '알림을 예약하지 못했어요. 잠시 후 다시 시도해 주세요.',
 } as const;
 
 /** 기록 화면 문구 */
