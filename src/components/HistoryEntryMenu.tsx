@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { buttonVariants } from '@/components/ui/button';
 import { HISTORY_MENU_MESSAGES } from '../constants/messages';
+import { useSaveEntryDetail } from '../hooks/useSaveEntryDetail';
 import { ANALYTICS_EVENTS, trackEvent } from '../lib/analytics';
 import { useHistoryStore } from '../store/historyStore';
-import type { FeedbackDetail, HistoryEntry } from '../types';
+import type { HistoryEntry } from '../types';
 import DeleteEntryDialog from './DeleteEntryDialog';
 import HistoryEditSheet from './HistoryEditSheet';
 
@@ -30,19 +31,10 @@ interface HistoryEntryMenuProps {
 /** 기록 카드 오른쪽 위 ⋮ 메뉴: 거리·복장 수정(시트)과 삭제(확인 팝업) */
 export default function HistoryEntryMenu({ entry, daysAgo }: HistoryEntryMenuProps) {
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
-  const updateEntryDetail = useHistoryStore((s) => s.updateEntryDetail);
   const removeEntry = useHistoryStore((s) => s.removeEntry);
 
   /** 거리·복장을 저장하고 시트를 닫는다. */
-  const handleSave = (detail: FeedbackDetail) => {
-    updateEntryDetail(entry.id, detail);
-    trackEvent(ANALYTICS_EVENTS.historyEntryEdited, {
-      activity: entry.activity,
-      hasDistance: detail.distanceKm !== undefined,
-      hasActualOutfit: detail.actualOutfit !== undefined,
-    });
-    setDialog(null);
-  };
+  const handleSave = useSaveEntryDetail(entry, () => setDialog(null));
 
   /** 확인을 받은 뒤 기록을 지운다. */
   const handleDelete = () => {

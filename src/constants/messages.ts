@@ -39,12 +39,14 @@ export const HISTORY_MESSAGES = {
   running: '진행 중',
   today: '오늘',
   feedbackLabel: '체감',
+  scoreLabel: '점수',
   weatherLabel: '날씨',
   actualOutfitLabel: '실제 복장',
   distanceLabel: '거리',
   paceLabel: '페이스',
   durationLabel: '시간',
   distanceHint: '거리를 추가하면 페이스도 나와요.',
+  distanceHintAction: '거리 추가하기',
   recommendation: '그날의 추천 보기',
 } as const;
 
