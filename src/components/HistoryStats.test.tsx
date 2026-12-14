@@ -62,6 +62,13 @@ describe('HistoryStats', () => {
     expect(HISTORY_MESSAGES.distanceHint).toBe('거리를 추가하면 페이스도 나와요.');
   });
 
+  it('거리 추가 안내에는 바로 거리를 입력하러 가는 버튼이 있다', () => {
+    const html = renderToStaticMarkup(<HistoryStats entry={entryWith({ durationSec: 600 })} />);
+    expect(html).toMatch(
+      new RegExp(`<button[^>]*type="button"[^>]*>${HISTORY_MESSAGES.distanceHintAction}</button>`),
+    );
+  });
+
   it('거리가 있는 기록은 거리·페이스·시간을 보여주고 안내는 없다', () => {
     const html = renderToStaticMarkup(
       <HistoryStats entry={entryWith({ durationSec: 1800, distanceKm: 5 })} />,

@@ -5,6 +5,7 @@ import HistoryEntryMenu from '../components/HistoryEntryMenu';
 import HistoryEntryStatus from '../components/HistoryEntryStatus';
 import HistoryRecommendation from '../components/HistoryRecommendation';
 import { chipVariants } from '@/components/ui/chip';
+import { SCORE_LEVEL_NAME, SCORE_LEVEL_TEXT_CLASS } from '../constants/levelStyles';
 import { HISTORY_MESSAGES, MESSAGES } from '../constants/messages';
 import { MS_PER_DAY } from '../constants/thresholds';
 import { useActiveSession } from '../hooks/useActiveSession';
@@ -12,6 +13,7 @@ import { useFeedbackSavedToast } from '../hooks/useFeedbackSavedToast';
 import { useNow } from '../hooks/useNow';
 import { ANALYTICS_EVENTS, trackEvent } from '../lib/analytics';
 import { isFeedbackAskable } from '../lib/feedback';
+import { scoreToLevel } from '../lib/runScore';
 import { dayKey, groupEntriesByDay, type YearMonth } from '../lib/historyCalendar';
 import { useHistoryStore } from '../store/historyStore';
 import type { HistoryEntry } from '../types';
@@ -32,7 +34,20 @@ function daysAgoOf(iso: string): number {
   return Math.round(diff / MS_PER_DAY);
 }
 
-/** 기록 카드 (시각·활동·체감·거리/페이스/시간, 날씨 요약, 실제 복장) */
+/** 출발 당시 점수 한 줄 (예: 점수 78점 좋음). 점수가 없는 이전 기록은 그리지 않는다. */
+function ScoreLine({ score }: { score: number }) {
+  const level = scoreToLevel(score);
+  return (
+    <p>
+      <span className="mr-2 text-muted-foreground">{HISTORY_MESSAGES.scoreLabel}</span>
+      <span className={`font-bold ${SCORE_LEVEL_TEXT_CLASS[level]}`}>
+        {score}점 {SCORE_LEVEL_NAME[level]}
+      </span>
+    </p>
+  );
+}
+
+/** 기록 카드 (시각·활동·체감·거리/페이스/시간, 점수, 날씨 요약, 실제 복장) */
 function HistoryHeader({ entry }: { entry: HistoryEntry }) {
   const session = useActiveSession();
   const now = useNow();
@@ -52,6 +67,7 @@ function HistoryHeader({ entry }: { entry: HistoryEntry }) {
         askFeedback={askFeedback}
       />
       <div className="mt-5 space-y-1 text-base">
+        {entry.score !== undefined && <ScoreLine score={entry.score} />}
         <p>
           <span className="mr-2 text-muted-foreground">{HISTORY_MESSAGES.weatherLabel}</span>
           {entry.weatherSummary}

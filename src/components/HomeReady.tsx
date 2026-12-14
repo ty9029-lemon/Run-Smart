@@ -226,6 +226,8 @@ export default function HomeReady({
       decision: 'go',
       weatherSummary: `${current.temp}°C, ${current.condition}, 바람 ${current.windSpeed}m/s`,
       feelsLike,
+      // 기록 화면에서 그날 점수를 보여주기 위해 함께 저장한다.
+      score,
       // 기록 화면에서 당시 추천 복장을 다시 보여주기 위해 함께 저장한다.
       outfit,
       // AI 가이드가 없으면 앱 내 계산 기반 가이드를 기록으로 남긴다.

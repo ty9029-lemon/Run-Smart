@@ -33,11 +33,22 @@ function buildCellLabel(date: Date, entries: HistoryEntry[]): string {
   return `${dateText}, 활동 ${entries.length}건`;
 }
 
-/** 날짜 아래 활동 점: 첫 활동의 색으로 작게 표시한다. 기록이 없으면 그리지 않는다. */
+/** 날짜 아래에 그리는 활동 점의 최대 개수 (칸이 좁아 3개까지만 보여준다) */
+const MAX_CALENDAR_DOTS = 3;
+
+/** 날짜 아래 활동 점: 기록 수만큼(최대 3개) 각 활동의 색으로 작게 표시한다. 기록이 없으면 그리지 않는다. */
 function DayDot({ entries }: { entries: HistoryEntry[] }) {
   if (entries.length === 0) return null;
-  const { calendarDot } = getActivityMeta(entries[0].activity);
-  return <span aria-hidden="true" className={`size-2 rounded-full ${calendarDot}`} />;
+  return (
+    <span aria-hidden="true" className="flex gap-0.5">
+      {entries.slice(0, MAX_CALENDAR_DOTS).map((entry) => (
+        <span
+          key={entry.id}
+          className={`size-2 rounded-full ${getActivityMeta(entry.activity).calendarDot}`}
+        />
+      ))}
+    </span>
+  );
 }
 
 interface DayCellProps {

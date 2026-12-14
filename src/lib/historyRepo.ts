@@ -14,6 +14,7 @@ interface HistoryRow {
   weather_summary: string;
   guide: AiGuide;
   feels_like: number | null;
+  score: number | null;
   outfit: OutfitItem[] | null;
   feedback: Feedback | null;
   feedback_at: string | null;
@@ -33,6 +34,7 @@ export function toHistoryRow(entry: HistoryEntry, userId: string): HistoryRow {
     weather_summary: entry.weatherSummary,
     guide: entry.guide,
     feels_like: entry.feelsLike ?? null,
+    score: entry.score ?? null,
     outfit: entry.outfit ?? null,
     feedback: entry.feedback ?? null,
     feedback_at: entry.feedbackAt ?? null,
@@ -52,6 +54,7 @@ export function fromHistoryRow(row: HistoryRow): HistoryEntry {
     weatherSummary: row.weather_summary,
     guide: row.guide,
     ...(row.feels_like !== null && { feelsLike: row.feels_like }),
+    ...(row.score !== null && { score: row.score }),
     ...(row.outfit !== null && { outfit: row.outfit }),
     ...(row.feedback !== null && { feedback: row.feedback }),
     ...(row.feedback_at !== null && { feedbackAt: new Date(row.feedback_at).toISOString() }),

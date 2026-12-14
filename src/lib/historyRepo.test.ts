@@ -28,6 +28,17 @@ describe('기록 거리·복장 매핑', () => {
     expect(restored.actualOutfit).toBe('반팔, 반바지');
   });
 
+  it('출발 당시 점수가 DB 행으로 갔다가 그대로 돌아온다', () => {
+    const restored = fromHistoryRow(toHistoryRow(makeEntry({ score: 78 }), USER_ID));
+    expect(restored.score).toBe(78);
+  });
+
+  it('점수가 없는 이전 기록은 null로 저장하고 돌아올 때 필드를 생략한다', () => {
+    const row = toHistoryRow(makeEntry(), USER_ID);
+    expect(row.score).toBeNull();
+    expect('score' in fromHistoryRow(row)).toBe(false);
+  });
+
   it('입력하지 않았으면 null로 저장하고 돌아올 때 필드를 생략한다', () => {
     const row = toHistoryRow(makeEntry(), USER_ID);
     expect(row.distance_km).toBeNull();
