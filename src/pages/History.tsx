@@ -4,8 +4,10 @@ import HistoryCalendar from '../components/HistoryCalendar';
 import HistoryEntryMenu from '../components/HistoryEntryMenu';
 import HistoryEntryStatus from '../components/HistoryEntryStatus';
 import HistoryRecommendation from '../components/HistoryRecommendation';
-import { chipVariants } from '@/components/ui/chip';
+import HistoryStatsView from '../components/HistoryStatsView';
+import { Chip, chipVariants } from '@/components/ui/chip';
 import { SCORE_LEVEL_NAME, SCORE_LEVEL_TEXT_CLASS } from '../constants/levelStyles';
+import { HISTORY_STATS_MESSAGES } from '../constants/historyStats';
 import { HISTORY_MESSAGES, MESSAGES } from '../constants/messages';
 import { MS_PER_DAY } from '../constants/thresholds';
 import { useActiveSession } from '../hooks/useActiveSession';
@@ -17,6 +19,9 @@ import { scoreToLevel } from '../lib/runScore';
 import { dayKey, groupEntriesByDay, type YearMonth } from '../lib/historyCalendar';
 import { useHistoryStore } from '../store/historyStore';
 import type { HistoryEntry } from '../types';
+
+/** 기록 탭에서 보는 화면 */
+type HistoryView = 'records' | 'stats';
 
 /** 날짜 표기 (예: 10월 5일 (월)) */
 function formatDate(date: Date): string {
@@ -121,10 +126,8 @@ function DayPanel({ date, entries }: { date: Date; entries: HistoryEntry[] }) {
   );
 }
 
-/** 활동 히스토리 (월 단위 달력 + 선택한 날의 기록) */
-export default function History() {
-  const entries = useHistoryStore((s) => s.entries);
-  const savedToast = useFeedbackSavedToast();
+/** 기록 보기: 월 단위 달력과 선택한 날의 기록 */
+function HistoryRecords({ entries }: { entries: HistoryEntry[] }) {
   const [today] = useState(() => new Date());
   const [selected, setSelected] = useState(today);
   const [viewMonth, setViewMonth] = useState<YearMonth>({
@@ -140,13 +143,12 @@ export default function History() {
   };
 
   return (
-    <main className="mx-auto max-w-md space-y-4 px-4 py-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">활동 기록</h1>
+    <>
+      <div className="flex justify-end">
         <button type="button" className={chipVariants()} onClick={goToday}>
           {HISTORY_MESSAGES.today}
         </button>
-      </header>
+      </div>
       <HistoryCalendar
         viewMonth={viewMonth}
         selected={selected}
@@ -156,6 +158,45 @@ export default function History() {
         onChangeMonth={setViewMonth}
       />
       <DayPanel date={selected} entries={entriesByDay.get(dayKey(selected)) ?? []} />
+    </>
+  );
+}
+
+/** [기록 | 통계] 전환 */
+function ViewSwitch({
+  view,
+  onChange,
+}: {
+  view: HistoryView;
+  onChange: (view: HistoryView) => void;
+}) {
+  return (
+    <div role="group" aria-label={HISTORY_STATS_MESSAGES.viewGroupLabel} className="flex gap-2">
+      <Chip selected={view === 'records'} onClick={() => onChange('records')}>
+        {HISTORY_STATS_MESSAGES.viewRecords}
+      </Chip>
+      <Chip selected={view === 'stats'} onClick={() => onChange('stats')}>
+        {HISTORY_STATS_MESSAGES.viewStats}
+      </Chip>
+    </div>
+  );
+}
+
+/** 활동 히스토리 ([기록] 월 단위 달력 + 선택한 날의 기록 / [통계] 기간별 합계와 막대 그래프) */
+export default function History() {
+  const entries = useHistoryStore((s) => s.entries);
+  const savedToast = useFeedbackSavedToast();
+  const [view, setView] = useState<HistoryView>('records');
+
+  return (
+    <main className="mx-auto max-w-md space-y-4 px-4 py-6">
+      <h1 className="text-2xl font-bold">활동 기록</h1>
+      <ViewSwitch view={view} onChange={setView} />
+      {view === 'records' ? (
+        <HistoryRecords entries={entries} />
+      ) : (
+        <HistoryStatsView entries={entries} />
+      )}
       <FeedbackSavedToast open={savedToast.open} onOpenChange={savedToast.setOpen} />
     </main>
   );

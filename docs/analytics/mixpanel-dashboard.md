@@ -32,6 +32,7 @@ Mixpanel 화면에서 직접 만들며, 별도 코드 변경은 필요하지 않
 | `feedback_submitted` | 운동 후 체감 피드백 제출 | `feedback`(`cold`/`good`/`hot`), `activity`, `feelsLike`, `source`(`sheet`: 종료 직후 바텀 시트 / `card`: 홈 상단 카드 / `history`: 기록 화면에서 직접 남김, 시트 도입 이후 추가) |
 | `feedback_sheet_dismissed` | 종료 직후 피드백 바텀 시트를 답하지 않고 닫음 (이후 앱 재방문 시 상단 카드가 다시 묻는다) | `activity` |
 | `history_opened` | 기록 화면 진입 | - |
+| `history_stats_viewed` | 기록 탭의 [통계] 화면을 열었거나 기간 탭(주·월·전체)을 바꿨을 때 (2026-12-14 추가) | `period`(`week`/`month`/`all`) |
 | `history_entry_viewed` | 기록 항목 열람 | `daysAgo`, `decision`, `activity` |
 | `outfit_viewed` | 복장 패널이 50% 이상 1초 이상 화면에 보였을 때 (마운트당 1회, 2026-10-12 추가) | `source`(`home`/`history`), `activity`, `itemCount` |
 | `hourly_forecast_scrolled` | 시간대별 예보 스크롤 | `maxHour` |
