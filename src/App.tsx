@@ -8,7 +8,9 @@ import DesignSystem from './pages/DesignSystem';
 import History from './pages/History';
 import Home from './pages/Home';
 import Onboarding from './pages/Onboarding';
+import PrototypeRedirect from './pages/PrototypeRedirect';
 import Settings from './pages/Settings';
+import { PROTOTYPE_PATH } from './constants/prototype';
 import { useTheme } from './hooks/useTheme';
 import { clearBootBackground, markSplashShown, shouldShowSplash } from './lib/splash';
 import { useProfileStore } from './store/profileStore';
@@ -25,10 +27,15 @@ function OnboardingOnly() {
   return hasOnboarded ? <Navigate to="/" replace /> : <Onboarding />;
 }
 
+/** 처음 열 때 스플래시를 덮을지 정한다. 바로 이동하는 중간 링크에서는 덮지 않는다. */
+function shouldCoverWithSplash(): boolean {
+  return window.location.pathname !== PROTOTYPE_PATH && shouldShowSplash();
+}
+
 /** 앱 라우팅: 온보딩 / 홈 / 설정 / 히스토리 (처음 열 때는 스플래시를 위에 덮는다) */
 export default function App() {
   useTheme();
-  const [isSplashVisible, setIsSplashVisible] = useState(shouldShowSplash);
+  const [isSplashVisible, setIsSplashVisible] = useState(shouldCoverWithSplash);
   const handleSplashFinish = useCallback(() => {
     markSplashShown();
     clearBootBackground();
@@ -42,6 +49,7 @@ export default function App() {
         <AnalyticsInit />
         <Routes>
           <Route path="/design-system" element={<DesignSystem />} />
+          <Route path={PROTOTYPE_PATH} element={<PrototypeRedirect />} />
           <Route path="/onboarding" element={<OnboardingOnly />} />
           <Route element={<RequireOnboarding />}>
             <Route element={<AppLayout />}>
