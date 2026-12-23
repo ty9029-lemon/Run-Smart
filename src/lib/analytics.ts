@@ -67,6 +67,7 @@ export const ANALYTICS_EVENTS = {
   appReviewShown: 'app_review_shown',
   appReviewSubmitted: 'app_review_submitted',
   appReviewDismissed: 'app_review_dismissed',
+  prototypeLinkOpened: 'prototype_link_opened',
 } as const;
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[keyof typeof ANALYTICS_EVENTS];
@@ -82,6 +83,32 @@ export type AnalyticsProps = Record<string, string | number | boolean>;
 export function trackEvent(name: AnalyticsEventName, props?: AnalyticsProps): void {
   if (isAmplitudeReady) amplitude.track(name, props);
   if (isMixpanelReady) mixpanel.track(name, props);
+}
+
+/** Amplitude에 이벤트를 바로 전송한다. 초기화되지 않았으면 아무것도 하지 않는다. */
+async function sendToAmplitudeNow(name: AnalyticsEventName): Promise<void> {
+  if (!isAmplitudeReady) return;
+  const tracked = amplitude.track(name);
+  // 기본 전송 주기를 기다리지 않고 바로 내보낸다
+  amplitude.flush();
+  await tracked.promise;
+}
+
+/** Mixpanel에 이벤트를 바로 전송한다. 초기화되지 않았으면 아무것도 하지 않는다. */
+function sendToMixpanelNow(name: AnalyticsEventName): Promise<void> {
+  if (!isMixpanelReady) return Promise.resolve();
+  return new Promise((resolve) => {
+    mixpanel.track(name, {}, { send_immediately: true }, () => resolve());
+  });
+}
+
+/**
+ * 다른 사이트로 이동하기 직전에 이벤트를 두 도구로 바로 보낸다.
+ * 전송이 끝나면(실패 포함) 완료된다.
+ * @param name 이벤트 이름
+ */
+export async function trackEventBeforeLeave(name: AnalyticsEventName): Promise<void> {
+  await Promise.allSettled([sendToAmplitudeNow(name), sendToMixpanelNow(name)]);
 }
 
 /**

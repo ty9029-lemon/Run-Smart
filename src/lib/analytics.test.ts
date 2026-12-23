@@ -14,7 +14,8 @@ const amplitudeMock = vi.hoisted(() => {
       return this;
     }
   }
-  return { init: vi.fn(), add: vi.fn(), track: vi.fn(), identify: vi.fn(), Identify };
+  const track = vi.fn(() => ({ promise: Promise.resolve() }));
+  return { init: vi.fn(), add: vi.fn(), track, flush: vi.fn(), identify: vi.fn(), Identify };
 });
 const mixpanelMock = vi.hoisted(() => {
   const mock = {
@@ -124,6 +125,34 @@ describe('analytics', () => {
 
     expect(amplitudeMock.track).not.toHaveBeenCalled();
     expect(mixpanelMock.track).toHaveBeenCalledWith('decision_made', undefined);
+  });
+
+  it('이동 직전 이벤트는 두 도구로 바로 전송한다', async () => {
+    vi.stubEnv('VITE_AMPLITUDE_API_KEY', 'amp-key');
+    vi.stubEnv('VITE_MIXPANEL_TOKEN', 'mp-token');
+    const { initAnalytics, trackEventBeforeLeave, ANALYTICS_EVENTS } = await loadAnalytics();
+    mixpanelMock.track.mockImplementationOnce((...args: unknown[]) => (args[3] as () => void)());
+
+    initAnalytics('', SAFARI_UA, PRODUCTION_HOST);
+    await trackEventBeforeLeave(ANALYTICS_EVENTS.prototypeLinkOpened);
+
+    expect(amplitudeMock.track).toHaveBeenCalledWith('prototype_link_opened');
+    expect(amplitudeMock.flush).toHaveBeenCalled();
+    expect(mixpanelMock.track).toHaveBeenCalledWith(
+      'prototype_link_opened',
+      {},
+      { send_immediately: true },
+      expect.any(Function),
+    );
+  });
+
+  it('초기화 전에는 이동 직전 이벤트를 보내지 않고 바로 완료한다', async () => {
+    const { trackEventBeforeLeave, ANALYTICS_EVENTS } = await loadAnalytics();
+
+    await trackEventBeforeLeave(ANALYTICS_EVENTS.prototypeLinkOpened);
+
+    expect(amplitudeMock.track).not.toHaveBeenCalled();
+    expect(mixpanelMock.track).not.toHaveBeenCalled();
   });
 
   it('복장 노출 이벤트 이름이 정의돼 있다', async () => {
